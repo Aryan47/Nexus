@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Nexus AI Multi-Chat</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --bg: #f0f2f5;
+      --card-bg: #ffffff;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --accent: #6366f1;
+      --user-msg: #6366f1;
+      --bot-msg: #f1f5f9;
+      --border: #e2e8f0;
+      --shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #3b82f6;
+      --user-msg: #3b82f6;
+      --bot-msg: #334155;
+      --border: #334155;
+      --shadow: 0 10px 25px -5px rgba(0,0,0,0.3);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    /* --- HOME SCREEN GRID --- */
+    #home-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+      overflow-y: auto;
+    }
+
+    .header-actions {
+      width: 100%;
+      max-width: 600px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+    }
+
+    .grid-container {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+      width: 100%;
+      max-width: 500px;
+    }
+
+    .ai-card {
+      background: var(--card-bg);
+      padding: 30px 20px;
+      border-radius: 20px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform 0.2s, border 0.2s;
+      border: 2px solid transparent;
+    }
+
+    .ai-card:hover {
+      transform: translateY(-5px);
+      border-color: var(--accent);
+    }
+
+    .ai-card i {
+      font-size: 40px;
+      margin-bottom: 15px;
+      color: var(--accent);
+    }
+
+    .ai-card h3 { margin: 0; font-size: 1.1rem; }
+
+    /* --- API SETUP VIEW --- */
+    #setup-view {
+      display: none;
+      max-width: 400px;
+      margin: auto;
+      background: var(--card-bg);
+      padding: 30px;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      text-align: center;
+      flex-direction: column;
+    }
+
+    .input-group { text-align: left; margin: 20px 0; }
+    .input-group label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--text-muted); }
+
+    input[type="text"], select {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      box-sizing: border-box;
+      outline: none;
+    }
+
+    .btn {
+      padding: 12px 24px;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary { background: var(--accent); color: white; width: 100%; }
+    .btn-ghost { background: transparent; color: var(--text-muted); padding: 8px; }
+    .btn-ghost:hover { color: var(--accent); background: rgba(99, 102, 241, 0.1); }
+    .btn-logout { color: #ef4444 !important; }
+
+    /* --- CHAT INTERFACE --- */
+    #chat-view {
+      display: none;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    .chat-header {
+      padding: 15px 20px;
+      background: var(--card-bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 10px; }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .message {
+      max-width: 80%;
+      padding: 14px 18px;
+      border-radius: 18px;
+      line-height: 1.5;
+      font-size: 15px;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+    }
+
+    .user { background: var(--user-msg); color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+    .bot { background: var(--bot-msg); color: var(--text); align-self: flex-start; border-bottom-left-radius: 4px; }
+
+    .input-area-container {
+      background: var(--card-bg);
+      border-top: 1px solid var(--border);
+      padding: 15px 20px;
+    }
+
+    .input-area {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    #userInput {
+      flex: 1;
+      border: 1px solid var(--border);
+      padding: 12px 16px;
+      background: var(--bg);
+      border-radius: 12px;
+      outline: none;
+      color: var(--text);
+    }
+
+    #userInput:focus { border-color: var(--accent); }
+
+    .file-preview {
+        margin-bottom: 8px;
+        padding: 6px 12px;
+        background: var(--accent);
+        color: white;
+        border-radius: 8px;
+        font-size: 12px;
+        display: none;
+        width: fit-content;
+    }
+  </style>
+</head>
+<body data-theme="dark">
+
+  <div id="home-screen">
+    <div class="header-actions">
+      <h2>Qteddy AI Home</h2>
+      <div style="display: flex; gap: 10px;">
+          <button class="btn btn-ghost" onclick="toggleTheme()" title="Toggle Theme"><i class="fas fa-circle-half-stroke"></i></button>
+          <button class="btn btn-ghost btn-logout" onclick="handleLogout()" title="Logout"><i class="fas fa-sign-out-alt"></i></button>
+      </div>
+    </div>
+    <div class="grid-container">
+      <div class="ai-card" onclick="openSetup('gemini')">
+        <i class="fab fa-google"></i>
+        <h3>Gemini</h3>
+      </div>
+      <div class="ai-card" onclick="openSetup('groq')">
+        <i class="fas fa-bolt"></i>
+        <h3>Groq</h3>
+      </div>
+      <div class="ai-card" onclick="openSetup('openrouter')">
+        <i class="fas fa-network-wired"></i>
+        <h3>OpenRouter</h3>
+      </div>
+      <div class="ai-card" onclick="openSetup('deepseek')">
+        <i class="fas fa-brain"></i>
+        <h3>DeepSeek</h3>
+      </div>
+    </div>
+  </div>
+
+  <div id="setup-view">
+    <div style="width: 100%; text-align: left;">
+        <button class="btn btn-ghost" onclick="showView('home-screen')"><i class="fas fa-arrow-left"></i></button>
+    </div>
+    <h2 id="setup-title">Setup API</h2>
+    <p style="font-size: 0.85rem; color: var(--text-muted);">Key will be stored in your browser.</p>
+    <div class="input-group">
+      <label>Enter API Key</label>
+      <input type="text" id="api-key-input" placeholder="Paste your key here...">
+    </div>
+    <button class="btn btn-primary" onclick="saveKeyAndStart()">Save & Launch</button>
+  </div>
+
+  <div id="chat-view">
+    <div class="chat-header">
+      <div class="header-left">
+        <button class="btn btn-ghost" onclick="showView('home-screen')"><i class="fas fa-chevron-left"></i></button>
+        <span id="active-provider-name" style="font-weight: bold; font-size: 1.1rem;">Gemini</span>
+      </div>
+      <div class="header-right">
+        <button class="btn btn-ghost" onclick="openSettings()" title="Change API Key">
+            <i class="fas fa-cog"></i>
+        </button>
+      </div>
+    </div>
+    
+    <div id="messages"></div>
+
+    <div class="input-area-container">
+        <div id="preview" class="file-preview"></div>
+        <div class="input-area">
+          <label for="file-upload" style="cursor: pointer; color: var(--accent); font-size: 1.2rem;">
+            <i class="fas fa-paperclip"></i>
+          </label>
+          <input type="file" id="file-upload" style="display:none" onchange="handleFile(this)">
+          
+          <input type="text" id="userInput" placeholder="Ask anything...">
+          <button id="sendBtn" class="btn btn-primary" style="width: 45px; height: 45px; padding: 0;">
+            <i class="fas fa-paper-plane"></i>
+          </button>
+        </div>
+    </div>
+  </div>
+
+<script type="module">
+  // Import Firebase Auth
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+  import { getAuth, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+  // --- 1. FIREBASE CONFIG ---
+  const firebaseConfig = {
+    apiKey: "AIzaSyCxjwQHEwX0_eJjQfTD3_Otpcg9R2mnfpI",
+    authDomain: "cricket-6aa7c.firebaseapp.com",
+    databaseURL: "https://cricket-6aa7c-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "cricket-6aa7c",
+    storageBucket: "cricket-6aa7c.firebasestorage.app",
+    messagingSenderId: "257655964161",
+    appId: "1:257655964161:web:14bc3de206de0f46983600"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+
+  // --- 2. AUTH PROTECTION ---
+  onAuthStateChanged(auth, (user) => {
+    if (!user) {
+      // If no user is logged in, send them back to index.html
+      window.location.href = "index.html";
+    }
+  });
+
+  // Logout Function
+  window.handleLogout = async () => {
+    if(confirm("Are you sure you want to logout?")) {
+        try {
+            await signOut(auth);
+            // Redirection is handled by onAuthStateChanged
+        } catch (e) {
+            alert("Error logging out: " + e.message);
+        }
+    }
+  };
+
+// --- 3. CONFIG & STATE ---
+const MODELS = {
+  openrouter: "deepseek/deepseek-r1:free",
+  gemini: "gemini-1.5-flash", 
+  groq: "llama-3.3-70b-versatile",
+  deepseek: "deepseek-chat"
+};
+
+const ENDPOINTS = {
+  openrouter: "https://openrouter.ai/api/v1/chat/completions",
+  groq: "https://api.groq.com/openai/v1/chat/completions",
+  deepseek: "https://api.deepseek.com/chat/completions",
+  gemini: "https://generativelanguage.googleapis.com/v1beta/models/"
+};
+
+let keys = JSON.parse(localStorage.getItem("multiAIKeys") || "{}");
+let activeProvider = "";
+let currentChat = [];
+let base64File = null;
+let fileType = null;
+
+// --- 4. NAVIGATION ---
+window.showView = (viewId) => {
+  ['home-screen', 'setup-view', 'chat-view'].forEach(id => {
+    const el = document.getElementById(id);
+    el.style.display = (id === viewId) ? (id === 'chat-view' ? 'flex' : 'flex') : 'none';
+    if(viewId === 'home-screen' && id === 'home-screen') el.style.display = 'flex';
+  });
+}
+
+window.openSetup = (provider) => {
+  activeProvider = provider;
+  if (keys[provider]) {
+    startChat();
+  } else {
+    goToSetup();
+  }
+}
+
+window.goToSetup = () => {
+    document.getElementById('setup-title').innerText = activeProvider.toUpperCase() + " Settings";
+    document.getElementById('api-key-input').value = keys[activeProvider] || "";
+    showView('setup-view');
+}
+
+window.openSettings = () => {
+    goToSetup();
+}
+
+window.saveKeyAndStart = () => {
+  const val = document.getElementById('api-key-input').value.trim();
+  if (!val) return alert("Please enter a valid key!");
+  
+  keys[activeProvider] = val;
+  localStorage.setItem("multiAIKeys", JSON.stringify(keys));
+  startChat();
+}
+
+function startChat() {
+  currentChat = [];
+  document.getElementById('messages').innerHTML = "";
+  document.getElementById('active-provider-name').innerText = activeProvider.charAt(0).toUpperCase() + activeProvider.slice(1);
+  showView('chat-view');
+  addMessage("bot", `Session started. Using ${activeProvider}.`);
+}
+
+window.toggleTheme = () => {
+  const body = document.body;
+  const isDark = body.getAttribute('data-theme') === 'dark';
+  body.setAttribute('data-theme', isDark ? 'light' : 'dark');
+}
+
+// --- 5. FILE LOGIC ---
+window.handleFile = (input) => {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        base64File = e.target.result.split(',')[1];
+        fileType = file.type;
+        const preview = document.getElementById('preview');
+        preview.innerText = "📎 " + file.name;
+        preview.style.display = "block";
+    };
+    reader.readAsDataURL(file);
+}
+
+// --- 6. CHAT LOGIC ---
+function addMessage(role, text) {
+  const div = document.createElement("div");
+  div.className = `message ${role}`;
+  div.textContent = text;
+  document.getElementById('messages').appendChild(div);
+  document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+}
+
+document.getElementById('sendBtn').onclick = async () => {
+  const inputEl = document.getElementById('userInput');
+  const text = inputEl.value.trim();
+  if (!text && !base64File) return;
+
+  addMessage("user", text + (base64File ? "\n[Attachment sent]" : ""));
+  currentChat.push({ role: "user", content: text });
+  
+  inputEl.value = "";
+  const apiKey = keys[activeProvider];
+  
+  addMessage("bot", "Thinking...");
+  const lastBotMsg = document.getElementById('messages').lastElementChild;
+
+  try {
+    let responseText = "";
+    if (activeProvider === 'gemini') {
+        responseText = await callGemini(apiKey, text);
+    } else {
+        responseText = await callOpenAICompatible(activeProvider, apiKey);
+    }
+    lastBotMsg.textContent = responseText;
+    currentChat.push({ role: "assistant", content: responseText });
+  } catch (err) {
+    lastBotMsg.textContent = "Error: " + err.message;
+    lastBotMsg.style.color = "#ef4444";
+  }
+  
+  base64File = null;
+  document.getElementById('preview').style.display = "none";
+};
+
+async function callGemini(apiKey, text) {
+  const url = `${ENDPOINTS.gemini}${MODELS.gemini}:generateContent?key=${apiKey}`;
+  const contents = currentChat.map(m => ({
+      role: m.role === "user" ? "user" : "model",
+      parts: [{ text: m.content }]
+  }));
+  if (base64File) {
+      contents[contents.length - 1].parts.push({
+          inline_data: { mime_type: fileType, data: base64File }
+      });
+  }
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contents })
+  });
+  const data = await res.json();
+  if(data.error) throw new Error(data.error.message);
+  return data.candidates[0].content.parts[0].text;
+}
+
+async function callOpenAICompatible(provider, apiKey) {
+  const res = await fetch(ENDPOINTS[provider], {
+    method: "POST",
+    headers: { 
+        "Content-Type": "application/json", 
+        "Authorization": `Bearer ${apiKey}` 
+    },
+    body: JSON.stringify({
+      model: MODELS[provider],
+      messages: currentChat,
+      stream: false
+    })
+  });
+  const data = await res.json();
+  if(data.error) throw new Error(data.error.message);
+  return data.choices[0].message.content;
+}
+
+document.getElementById('userInput').onkeydown = (e) => {
+    if(e.key === "Enter") document.getElementById('sendBtn').click();
+};
+</script>
+</body>
+</html>
