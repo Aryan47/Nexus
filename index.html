@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Nexus AI - Login</title>
+  <title>Nexus AI - Secure Login</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
     :root {
@@ -12,7 +12,9 @@
       --text: #f8fafc;
       --accent: #3b82f6;
       --border: #334155;
+      --google-btn: #ffffff;
     }
+
     body { 
       font-family: 'Inter', sans-serif; 
       margin: 0; 
@@ -23,6 +25,7 @@
       align-items: center; 
       justify-content: center; 
     }
+
     .auth-box { 
       background: var(--card-bg); 
       padding: 40px; 
@@ -33,19 +36,25 @@
       box-shadow: 0 10px 25px rgba(0,0,0,0.3); 
       border: 1px solid var(--border);
     }
-    h2 { margin-bottom: 20px; font-weight: 700; }
+
+    h2 { margin-bottom: 8px; font-weight: 700; font-size: 24px; }
+    .desc { color: #94a3b8; font-size: 14px; margin-bottom: 24px; }
+
     input { 
       width: 100%; 
       padding: 14px; 
-      margin: 10px 0; 
+      margin: 8px 0; 
       border-radius: 12px; 
       border: 1px solid var(--border); 
       background: #0f172a; 
       color: white; 
       box-sizing: border-box; 
       outline: none;
+      transition: 0.2s;
     }
-    input:focus { border-color: var(--accent); }
+
+    input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+
     .btn { 
       padding: 14px; 
       border-radius: 12px; 
@@ -55,29 +64,59 @@
       width: 100%; 
       background: var(--accent); 
       color: white; 
-      margin-top: 10px;
+      margin-top: 12px;
       transition: 0.2s;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
     }
+
     .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn:disabled { background: #475569; cursor: not-allowed; }
+
+    .google-btn {
+      background: var(--google-btn);
+      color: #0f172a;
+      margin-top: 16px;
+    }
+
+    .divider {
+      margin: 20px 0;
+      display: flex;
+      align-items: center;
+      color: #475569;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .divider::before, .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+      margin: 0 10px;
+    }
+
     .toggle-text { 
       font-size: 14px; 
-      margin-top: 20px; 
+      margin-top: 24px; 
       cursor: pointer; 
       color: #94a3b8; 
     }
     .toggle-text span { color: var(--accent); font-weight: 600; }
     
-    /* Loading Spinner */
     .loader {
       display: none;
-      border: 3px solid #f3f3f3;
-      border-top: 3px solid var(--accent);
+      border: 2px solid #f3f3f3;
+      border-top: 2px solid var(--accent);
       border-radius: 50%;
-      width: 20px;
-      height: 20px;
-      animation: spin 1s linear infinite;
-      margin: 10px auto;
+      width: 16px;
+      height: 16px;
+      animation: spin 0.8s linear infinite;
     }
+
     @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
   </style>
 </head>
@@ -86,13 +125,22 @@
   <div class="auth-box">
     <i class="fas fa-robot fa-3x" style="color: var(--accent); margin-bottom: 15px;"></i>
     <h2 id="auth-title">Welcome Back</h2>
-    <p id="auth-desc" style="color: #94a3b8; font-size: 14px; margin-bottom: 20px;">Please login to continue to Nexus AI</p>
+    <p id="auth-desc" class="desc">Please login to continue to Nexus AI</p>
     
     <input type="email" id="auth-email" placeholder="Email Address">
     <input type="password" id="auth-pass" placeholder="Password">
     
-    <div id="loader" class="loader"></div>
-    <button class="btn" id="auth-btn" onclick="handleAuth()">Login</button>
+    <button class="btn" id="auth-btn" onclick="handleAuth()">
+      <div id="loader" class="loader"></div>
+      <span id="btn-text">Login</span>
+    </button>
+
+    <div class="divider">or</div>
+
+    <button class="btn google-btn" onclick="handleGoogleAuth()">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="18" alt="Google">
+      Continue with Google
+    </button>
     
     <p class="toggle-text" onclick="toggleAuthMode()" id="auth-toggle">
       Don't have an account? <span>Signup</span>
@@ -100,12 +148,15 @@
   </div>
 
 <script type="module">
+  // --- FIREBASE IMPORTS ---
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
   import { 
     getAuth, 
     signInWithEmailAndPassword, 
     createUserWithEmailAndPassword, 
-    onAuthStateChanged 
+    onAuthStateChanged,
+    GoogleAuthProvider,
+    signInWithPopup 
   } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
   // --- FIREBASE CONFIG ---
@@ -119,28 +170,45 @@
     appId: "1:257655964161:web:14bc3de206de0f46983600"
   };
 
+  // Initialize Firebase
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
+  const provider = new GoogleAuthProvider(); //
 
   let isSignup = false;
 
-  // Toggle between Login and Signup UI
+  // UI Elements
+  const authTitle = document.getElementById('auth-title');
+  const authDesc = document.getElementById('auth-desc');
+  const authBtnText = document.getElementById('btn-text');
+  const authToggle = document.getElementById('auth-toggle');
+  const loader = document.getElementById('loader');
+
+  // Toggle Logic
   window.toggleAuthMode = () => {
     isSignup = !isSignup;
-    document.getElementById('auth-title').innerText = isSignup ? "Create Account" : "Welcome Back";
-    document.getElementById('auth-desc').innerText = isSignup ? "Join Nexus AI today" : "Please login to continue to Nexus AI";
-    document.getElementById('auth-btn').innerText = isSignup ? "Sign Up" : "Login";
-    document.getElementById('auth-toggle').innerHTML = isSignup ? 
+    authTitle.innerText = isSignup ? "Create Account" : "Welcome Back";
+    authDesc.innerText = isSignup ? "Join Nexus AI today" : "Please login to continue to Nexus AI";
+    authBtnText.innerText = isSignup ? "Sign Up" : "Login";
+    authToggle.innerHTML = isSignup ? 
       "Already have an account? <span>Login</span>" : 
       "Don't have an account? <span>Signup</span>";
   };
 
-  // Handle Auth Logic
+  // Google Auth Logic
+  window.handleGoogleAuth = async () => {
+    try {
+      await signInWithPopup(auth, provider); // Opens Google login window
+    } catch (e) {
+      alert("Google Login Error: " + e.message);
+    }
+  };
+
+  // Email/Password Auth Logic
   window.handleAuth = async () => {
     const email = document.getElementById('auth-email').value;
     const pass = document.getElementById('auth-pass').value;
     const btn = document.getElementById('auth-btn');
-    const loader = document.getElementById('loader');
 
     if (!email || !pass) {
       alert("Please fill in all fields.");
@@ -149,6 +217,7 @@
 
     btn.disabled = true;
     loader.style.display = "block";
+    authBtnText.style.display = "none";
 
     try {
       if (isSignup) {
@@ -157,18 +226,17 @@
       } else {
         await signInWithEmailAndPassword(auth, email, pass);
       }
-      // Redirect happens automatically via onAuthStateChanged
     } catch (e) {
       alert(e.message);
       btn.disabled = false;
       loader.style.display = "none";
+      authBtnText.style.display = "block";
     }
   };
 
-  // Check if user is already logged in or just logged in
+  // Auth Observer
   onAuthStateChanged(auth, (user) => {
     if (user) {
-      // User is logged in, redirect to home.html
       window.location.href = "home.html";
     }
   });
